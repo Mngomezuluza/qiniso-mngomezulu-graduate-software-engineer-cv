@@ -4,37 +4,12 @@ const base = import.meta.env.BASE_URL;
 export const staticSite = import.meta.env.VITE_STATIC_SITE === 'true';
 
 export const navItems = [
-  { to: '/', label: 'Dashboard' },
+  { to: '/', label: 'Home' },
   { to: '/about', label: 'About' },
   { to: '/projects', label: 'Projects' },
   { to: '/credentials', label: 'Credentials' },
   { to: '/motivation', label: 'Motivation' },
   { to: '/contact', label: 'Contact' }
-];
-
-export const dashboardCards = [
-  {
-    title: 'Profile Overview',
-    to: '/about',
-    description: 'Professional summary, work experience, technical strengths, and the story behind the CV.'
-  },
-  {
-    title: 'Project Portfolio',
-    to: '/projects',
-    description: 'Detailed engineering case studies with visuals, features, build steps, and GitHub links.'
-  },
-  {
-    title: 'Credentials',
-    to: '/credentials',
-    description: 'Download the ATS CV, transcript, and supporting credentials in one place.'
-  },
-  {
-    title: 'Recruiter Contact',
-    to: '/contact',
-    description: staticSite
-      ? 'Share your company details and enquiry by email for follow-up.'
-      : 'Share your company details and enquiry so it can be stored for follow-up.'
-  }
 ];
 
 export const profile = {
@@ -51,6 +26,8 @@ export const profile = {
   summary:
     'Software engineering graduate and IT Intern with hands-on experience across full-stack development, business intelligence and enterprise platform support. I build and secure production features on a multi-tenant business platform (Next.js, TypeScript, PostgreSQL/Supabase, Vercel) and support a client KPI dashboard programme built on TIBCO Spotfire, TIBCO Data Virtualization and an Enterprise Service Bus.',
   portrait: `${base}assets/images/qiniso-mngomezulu-profile.jpeg`,
+  video: `${base}assets/video/qiniso-intro.mp4`,
+  videoPoster: `${base}assets/video/qiniso-intro-poster.jpg`,
   availability:
     'Open to graduate software engineering, full-stack development, backend development, and junior platform roles.'
 };
@@ -68,7 +45,7 @@ export const highlights = [
   'IT Intern at PWD Xperts since July 2026, working across full-stack development, business intelligence, and enterprise platform support.',
   'Built role-based access control, API security, and automated reporting on production Next.js, TypeScript, and Supabase platforms.',
   'Supporting a client KPI dashboard programme on TIBCO Spotfire, TIBCO Data Virtualization, and an Enterprise Service Bus.',
-  'Bachelor of Computing (Software Engineering) graduate from Belgium Campus iTversity, now completing Honours.',
+  'Bachelor of Computing (Software Engineering, NQF 8) at Belgium Campus iTversity: all academic modules completed, now in the final in-service training and dissertation year.',
   'Earlier office administration and IT support experience with strong organisational discipline.',
   `Multilingual communicator: ${spokenLanguages.slice(0, -1).join(', ')}, and ${spokenLanguages.at(-1)}.`
 ];
@@ -207,41 +184,43 @@ export const projects = [
     skills: ['Business intelligence', 'Requirements documentation', 'User acceptance testing', 'Stakeholder reporting']
   },
   {
-    title: 'VR Interactive Modelling Application',
+    title: 'VR-Integrated 2D CAD for Direct Fabrication',
     slug: 'vr-interactive-modelling-application',
     category: 'Academic',
+    organisation: 'Belgium Campus Project Expo 2025',
     summary:
-      'A Unity-based VR modelling application that allows users to draw, edit, and manipulate geometry using VR controllers, with snapping, undo/redo, multiple modelling tools, and DXF export for fabrication workflows.',
+      'A Unity application for Meta Quest 3 that lets users draw 2D designs at real scale in VR and send them straight to a laser cutter, with snapping, undo/redo, automatic SVG/DXF conversion and cloud storage for designs.',
     purpose:
-      'The project explored how immersive spatial interfaces can replace traditional desktop-based modelling workflows for rapid design and prototyping.',
+      'Traditional 2D fabrication means switching back and forth between CAD software and the workshop, which slows iteration and causes file errors and wasted material. The project joins the design and fabrication steps into one immersive workflow.',
     features: [
-      'Draw geometry using VR controllers and a projected drawing plane',
-      'Switch between line, freehand, rectangle, circle, and polygon tools',
-      'Use snapping for more precise placement and editing',
-      'Undo and redo modelling actions during runtime',
-      'Select and transform created shapes',
-      'Export completed drawings to DXF format'
+      'Gesture-based 2D CAD at real scale, with line, freehand, rectangle, circle and polygon tools',
+      'Real-time editing with snapping and constraints, plus undo and redo',
+      'AR overlay on the laser cutter for precise placement',
+      'Automatic conversion of drawings to SVG and DXF',
+      'Wireless file transfer and live cutter status, with one-click or voice-activated job start',
+      'Cloud storage with version control and a reusable asset library'
     ],
     buildSteps: [
       'Built the environment in Unity with XR support enabled through OpenXR and the XR Interaction Toolkit.',
       'Configured controller input and raycasting so users could project actions onto the modelling plane.',
       'Implemented tool-based geometry creation with shared systems for stroke storage, snapping, and history management.',
       'Added selection and editing workflows for moving, rotating, and scaling geometry.',
-      'Integrated DXF export so model output could be reused in fabrication-oriented workflows.'
+      'Integrated SVG/DXF export so designs could go to the laser cutter without manual conversion.'
     ],
     contribution: [
+      'Worked on the cloud storage functionality as one of eight team members: the part of the system that stores designs in the cloud with version control and a reusable asset library.',
       'Contributed to the VR interaction workflow and runtime tool flow.',
       'Worked on tool-based geometry creation and snapping support.',
-      'Supported editing functionality and export-ready modelling features.'
+      'Presented the project with the team at the Belgium Campus Project Expo 2025.'
     ],
-    tech: ['Unity', 'C#', 'OpenXR', 'XR Interaction Toolkit', 'Unity Input System'],
-    skills: ['VR application development', '3D interaction design', 'Unity scripting', 'Input handling', 'Geometry manipulation', 'Feature integration'],
+    tech: ['Unity', 'C#', 'Meta Quest 3', 'OpenXR', 'XR Interaction Toolkit', 'Unity Input System'],
+    skills: ['VR application development', 'Cloud storage integration', '3D interaction design', 'Unity scripting', 'Input handling', 'Team delivery'],
     github: 'https://github.com/ReinardPieters/VR_Interactive_Modelling_Application',
-    image: `${base}assets/gallery/vr-headset-integration.jpeg`,
+    image: `${base}assets/gallery/capstone-expo-poster.jpeg`,
+    imageAlt: 'Project Expo 2025 poster for the VR-Integrated 2D CAD for Direct Fabrication project, listing the problem, solution, key features and the eight team members.',
     gallery: [
-      `${base}assets/gallery/unity-capstone.jpeg`,
-      `${base}assets/gallery/vr-headset-integration.jpeg`,
-      `${base}assets/gallery/capstone-team.jpeg`
+      { src: `${base}assets/gallery/vr-headset-integration.jpeg`, alt: 'Qiniso wearing a Meta Quest 3 headset while testing the project.' },
+      { src: `${base}assets/gallery/capstone-expo-demo.jpeg`, alt: 'Two teammates demonstrating the drawing software on a large screen at the expo stand.' }
     ]
   },
   {
@@ -408,27 +387,21 @@ export const projects = [
 export const education = [
   {
     institution: 'Belgium Campus iTversity',
-    period: 'Jan 2023 - Dec 2025',
-    award: 'Bachelor of Computing (Software Engineering)',
-    detail: 'Completed core software engineering modules including programming, databases, web programming, networking, and linear programming.'
-  },
-  {
-    institution: 'Belgium Campus iTversity',
-    period: 'Jan 2026 - In Progress',
-    award: 'Bachelor of Computing (Software Engineering) Honours',
-    detail: 'Continuing advanced study while strengthening portfolio-grade software engineering work.'
+    period: 'Jan 2023 - Dec 2026',
+    award: 'Bachelor of Computing (Software Engineering), NQF level 8',
+    detail: 'All academic modules completed at NQF levels 5, 6 and 7 (2023 to 2025). The 2026 final year is 12 months of in-service training at an IT company, with a dissertation. SAQA ID 62689.'
   },
   {
     institution: 'HyperionDev / Stellenbosch University',
-    period: 'Feb 2026 - In Progress',
+    period: 'Feb 2026 - In progress',
     award: 'Immersive Full Stack Web & Software Engineering Bootcamp',
     detail: 'Deepening modern frontend and software engineering practice through intensive project work.'
   },
   {
     institution: 'Eduvisa Graduate School of Management',
-    period: 'Jan 2022 - Dec 2022',
-    award: 'Foundation Diploma in Business Skills',
-    detail: 'Completed modules in time management, administrative skills, project management, bookkeeping, and business etiquette.'
+    period: 'Jan 2022 - Nov 2022',
+    award: 'Foundation Diploma in Business Skills (FDip.Skill, IQF level 3)',
+    detail: 'Eight modules: time management, customer skills, administrative skills, facilitation, project management, business etiquette, basic bookkeeping and performance management. Awarded 26 November 2022.'
   },
   {
     institution: "St Benedict's College for Boys",
@@ -439,10 +412,31 @@ export const education = [
   }
 ];
 
+export const certifications = [
+  {
+    title: 'Beyond Adventure graduation, Half Colours',
+    issuer: 'Beyond Adventure Xtreme Gap Year',
+    date: 'November 2022',
+    detail: 'Met five of the six graduation areas: business and financial awareness, leadership and initiative, spiritual growth, physical fitness, self-awareness and extreme activities.'
+  },
+  {
+    title: 'Adventure Related Learning, Level 2 Assistant Facilitator',
+    issuer: 'Adventure Recreation Association (ARA)',
+    date: 'November 2022',
+    detail: 'Leader theory and technical training across kayaking, abseiling, climbing, navigation, hiking and camping, SCUBA diving, rope courses, leadership training and first aid.'
+  },
+  {
+    title: 'e-Learner Platinum Certificate',
+    issuer: 'ICDL South Africa, MICT SETA accredited',
+    date: 'October 2015',
+    detail: 'IT basics, files and folders, drawing, word processing, spreadsheets, presentations, and web browsing and email.'
+  }
+];
+
 export const achievements = [
-  'Completed the Beyond Adventure gap-year programme in 2022, reflecting discipline, resilience, leadership, and personal development.',
+  'Graduated from the Beyond Adventure gap-year programme with Half Colours in November 2022.',
   'Academic transcript includes strong results in Mathematics, Programming, Linear Programming, Web Programming, and Innovation and Leadership.',
-  'Foundation Diploma in Business Skills awarded on 2022-11-26.'
+  'Weighted average of 69.8% with 24 distinctions across the degree\'s academic modules.'
 ];
 
 export const documents = [
@@ -520,32 +514,41 @@ export const transcriptSnapshot = [
 
 export const gallerySections = [
   {
-    title: 'Innovation and Events',
-    description: 'Conference exposure, teamwork, and project showcase moments.',
+    title: 'At work',
+    description: 'Day to day as an IT Intern at PWD Xperts.',
     images: [
-      { src: `${base}assets/gallery/aws-azure-summit.jpeg`, alt: 'Qiniso at the AWS Summit Johannesburg event.' },
-      { src: `${base}assets/gallery/capstone-team.jpeg`, alt: 'Qiniso with teammates at a formal graduation or project event.' },
-      { src: `${base}assets/gallery/unity-capstone.jpeg`, alt: 'VR capstone poster presentation showing the project overview.' },
-      { src: `${base}assets/gallery/vr-headset-integration.jpeg`, alt: 'Qiniso wearing a VR headset while testing the project setup.' }
+      { src: `${base}assets/gallery/pwd-xperts-working-session.jpeg`, alt: 'A working session in the PWD Xperts boardroom, with a laptop open on the table and two colleagues talking in the background.', caption: 'Working session at PWD Xperts' },
+      { src: `${base}assets/gallery/heading-to-work.jpeg`, alt: 'Qiniso in a lift on the way to the office, carrying a laptop bag.', caption: 'Heading in to the office' },
+      { src: `${base}assets/gallery/on-the-road.jpeg`, alt: 'Qiniso in a car, wearing sunglasses and a puffer jacket over a white shirt.', caption: 'On the road' }
+    ]
+  },
+  {
+    title: 'Innovation and events',
+    description: 'The capstone project expo and industry conferences.',
+    images: [
+      { src: `${base}assets/gallery/capstone-expo-poster.jpeg`, alt: 'Project Expo 2025 poster for the VR-Integrated 2D CAD for Direct Fabrication project.', caption: 'Capstone poster, Project Expo 2025' },
+      { src: `${base}assets/gallery/vr-headset-integration.jpeg`, alt: 'Qiniso wearing a Meta Quest 3 headset while testing the project.', caption: 'Testing on the Meta Quest 3' },
+      { src: `${base}assets/gallery/capstone-expo-demo.jpeg`, alt: 'Two teammates demonstrating the drawing software on a large screen at the expo stand.', caption: 'Teammates demoing at the expo' },
+      { src: `${base}assets/gallery/aws-summit-johannesburg.jpeg`, alt: 'The sponsor wall at AWS Summit Johannesburg.', caption: 'AWS Summit Johannesburg' }
     ]
   },
   {
     title: 'Beyond Adventure',
-    description: 'Leadership, resilience, physical endurance, and growth beyond the classroom.',
+    description: 'A gap year of leadership, endurance and community service.',
     images: [
-      { src: `${base}assets/gallery/beyond-adventure-activities.jpeg`, alt: 'Qiniso taking part in Beyond Adventure physical activities.' },
-      { src: `${base}assets/gallery/beyond-adventure-graduation.jpeg`, alt: 'Qiniso with peers at the Beyond Adventure graduation.' },
-      { src: `${base}assets/gallery/ironman-completion.jpeg`, alt: 'Qiniso during an endurance or team-building challenge.' },
-      { src: `${base}assets/gallery/csr-lupas-walk.jpeg`, alt: 'Community or outreach event photo connected to CSR activities.' }
+      { src: `${base}assets/gallery/beyond-adventure-activities.jpeg`, alt: 'Qiniso carrying a teammate over his shoulders during a fitness drill.', caption: 'Fitness drill' },
+      { src: `${base}assets/gallery/beyond-adventure-graduation.jpeg`, alt: 'Qiniso and two friends in suits at a formal event.', caption: 'Formal evening' },
+      { src: `${base}assets/gallery/ironman-completion.jpeg`, alt: 'Two participants lying exhausted on the floor after an endurance challenge.', caption: 'After an endurance challenge' },
+      { src: `${base}assets/gallery/csr-lupas-walk.jpeg`, alt: 'A hand-painted Lupus Walk banner hanging at a thatched lapa.', caption: 'Lupus awareness walk' }
     ]
   },
   {
-    title: 'School Journey',
-    description: 'Moments from St Benedict’s that reflect discipline, recognition, and team sport.',
+    title: 'School journey',
+    description: 'St Benedict’s College: recognition and first-team football.',
     images: [
-      { src: `${base}assets/gallery/st-benedicts-awards.jpeg`, alt: 'Qiniso receiving an award at St Benedict’s.' },
-      { src: `${base}assets/gallery/st-benedicts-soccer.jpeg`, alt: 'Qiniso playing soccer for St Benedict’s.' },
-      { src: `${base}assets/gallery/st-benedicts-soccer-2.jpeg`, alt: 'Another football action shot from Qiniso’s St Benedict’s years.' }
+      { src: `${base}assets/gallery/st-benedicts-awards.jpeg`, alt: 'Qiniso shaking hands with a teacher while receiving a certificate on stage.', caption: 'Awards evening' },
+      { src: `${base}assets/gallery/st-benedicts-soccer.jpeg`, alt: 'Qiniso shielding the ball from an opponent during a football match.', caption: 'First-team football' },
+      { src: `${base}assets/gallery/st-benedicts-soccer-2.jpeg`, alt: 'Qiniso striking the ball during a match while spectators watch from a stand.', caption: 'Match day' }
     ]
   }
 ];

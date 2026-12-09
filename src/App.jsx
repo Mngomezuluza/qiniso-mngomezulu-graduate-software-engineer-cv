@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useParams } from 'react-router-dom';
 import {
   achievements,
-  dashboardCards,
+  certifications,
   documents,
   education,
   experience,
@@ -17,6 +17,7 @@ import {
   skills,
   softSkills,
   socialLinks,
+  spokenLanguages,
   staticSite,
   transcriptSnapshot
 } from './siteData.js';
@@ -29,89 +30,150 @@ const initialForm = {
   message: ''
 };
 
+// A plain surface. Kept as one component so every card shares the same element and class handling.
 function TiltCard({ as: Component = 'div', className = '', children, ...props }) {
-  const [style, setStyle] = useState({});
-  const mergedStyle = { ...(props.style || {}), ...style };
-
-  const handleMove = (event) => {
-    const { currentTarget, clientX, clientY } = event;
-    const rect = currentTarget.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
-    const rotateY = ((x / rect.width) - 0.5) * 12;
-    const rotateX = (0.5 - (y / rect.height)) * 12;
-
-    setStyle({
-      transform: `perspective(1200px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-6px)`,
-      '--glow-x': `${x}px`,
-      '--glow-y': `${y}px`
-    });
-  };
-
-  const handleLeave = () => {
-    setStyle({});
-  };
-
   return (
-    <Component
-      className={`tilt-card ${className}`.trim()}
-      onMouseMove={handleMove}
-      onMouseLeave={handleLeave}
-      style={mergedStyle}
-      {...props}
-    >
+    <Component className={className} {...props}>
       {children}
     </Component>
   );
 }
 
-function HeroCluster() {
-  const [style, setStyle] = useState({});
+const shaderSource = `
+precision mediump float;
+uniform vec2 uSize;
+uniform float uTime;
 
-  const handleMove = (event) => {
-    const { currentTarget, clientX, clientY } = event;
-    const rect = currentTarget.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
-    const percentX = x / rect.width;
-    const percentY = y / rect.height;
+float hash(float n) { return fract(sin(n * 91.7) * 43758.5453); }
 
-    setStyle({
-      '--cluster-rotate-x': `${(0.5 - percentY) * 10}deg`,
-      '--cluster-rotate-y': `${(percentX - 0.5) * 14}deg`,
-      '--cluster-shift-x': `${(percentX - 0.5) * 24}px`,
-      '--cluster-shift-y': `${(percentY - 0.5) * 18}px`,
-      '--cluster-glow-x': `${x}px`,
-      '--cluster-glow-y': `${y}px`
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uSize) / uSize.y;
+  float angle = -0.62;
+  vec2 p = mat2(cos(angle), -sin(angle), sin(angle), cos(angle)) * uv;
+  p.y += 0.16 * sin(p.x * 1.5 + uTime * 0.3) + 0.07 * sin(p.x * 3.4 - uTime * 0.21);
+
+  float bands = p.y * 8.0;
+  float id = floor(bands);
+  float f = fract(bands);
+  float h = hash(id);
+
+  // Each slat carries its own slow pulse of light, like a cutting head passing along it.
+  float sweep = sin(p.x * (1.1 + h * 1.6) + uTime * (0.22 + h * 0.45) + h * 6.2831);
+  float lit = pow(max(sweep, 0.0), 3.0);
+  float bevel = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.35, 1.0, f));
+
+  vec3 ink = vec3(0.027, 0.039, 0.118);
+  vec3 cobalt = vec3(0.13, 0.27, 0.98);
+  vec3 violet = vec3(0.47, 0.25, 0.98);
+  vec3 amber = vec3(1.0, 0.68, 0.22);
+
+  vec3 col = ink * (0.7 + 0.5 * f);
+  col += mix(cobalt, violet, h) * lit * bevel * 1.25;
+  col += amber * pow(max(sweep, 0.0), 14.0) * smoothstep(0.12, 0.0, f) * 1.2;
+  col *= 1.0 - 0.35 * dot(uv, uv);
+
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// Animated light slats behind the hero. Falls back to the CSS gradient on the
+// parent when WebGL is unavailable, and draws a single still frame under reduced motion.
+function ShaderBackdrop() {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const gl = canvas?.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
+    if (!gl) return undefined;
+
+    const compile = (type, source) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      return shader;
+    };
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }'));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, shaderSource));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return undefined;
+    gl.useProgram(program);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const position = gl.getAttribLocation(program, 'p');
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+    const uSize = gl.getUniformLocation(program, 'uSize');
+    const uTime = gl.getUniformLocation(program, 'uTime');
+
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let frame = 0;
+    let visible = true;
+    const started = performance.now();
+
+    const draw = () => {
+      frame = 0;
+      const scale = Math.min(window.devicePixelRatio || 1, 1.5);
+      const width = Math.round(canvas.clientWidth * scale);
+      const height = Math.round(canvas.clientHeight * scale);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        gl.viewport(0, 0, width, height);
+      }
+      gl.uniform2f(uSize, width, height);
+      gl.uniform1f(uTime, still ? 8 : 8 + (performance.now() - started) / 1000);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      canvas.dataset.ready = 'true';
+      if (!still && visible && !document.hidden) frame = requestAnimationFrame(draw);
+    };
+    const wake = () => {
+      if (!frame) frame = requestAnimationFrame(draw);
+    };
+
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) wake();
     });
-  };
+    observer.observe(canvas);
+    window.addEventListener('resize', wake);
+    document.addEventListener('visibilitychange', wake);
+    wake();
 
-  const handleLeave = () => {
-    setStyle({});
-  };
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('resize', wake);
+      document.removeEventListener('visibilitychange', wake);
+    };
+  }, []);
 
+  return <canvas ref={canvasRef} className="hero-shader" aria-hidden="true" />;
+}
+
+// A photo that opens full size in a dialog when chosen.
+function Photo({ image, className = '' }) {
+  const dialogRef = useRef(null);
   return (
-    <div
-      className="hero-cluster"
-      onMouseMove={handleMove}
-      onMouseLeave={handleLeave}
-      style={style}
-      aria-label="Feature collage showing Qiniso's academic, leadership, sports, and software engineering journey"
-    >
-      <div className="hero-cluster-layer cluster-backdrop" aria-hidden="true" />
-      <div className="hero-cluster-layer cluster-grid" aria-hidden="true" />
-      <div className="hero-cluster-image-wrap">
-        <img
-          src={`${import.meta.env.BASE_URL}assets/images/cluster-image.webp`}
-          alt="Collage featuring Qiniso in formal attire, sports, VR, leadership, and software engineering settings"
-        />
-      </div>
-      <div className="hero-cluster-layer cluster-glow" aria-hidden="true" />
-      <div className="hero-cluster-copy">
-        <span>Career Story</span>
-        <strong>Leadership, Engineering, Resilience</strong>
-      </div>
-    </div>
+    <figure className={`photo ${className}`.trim()}>
+      <button type="button" className="photo-open" onClick={() => dialogRef.current?.showModal()} aria-label={`View larger: ${image.caption || image.alt}`}>
+        <img src={image.src} alt={image.alt} loading="lazy" />
+      </button>
+      {image.caption ? <figcaption>{image.caption}</figcaption> : null}
+      <dialog
+        ref={dialogRef}
+        className="lightbox"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <img src={image.src} alt={image.alt} loading="lazy" />
+        <form method="dialog">
+          {image.caption ? <p>{image.caption}</p> : <span />}
+          <button type="submit" className="secondary-button">Close</button>
+        </form>
+      </dialog>
+    </figure>
   );
 }
 
@@ -356,21 +418,17 @@ function CountUp({ value, duration = 1400 }) {
 
 function ImpactStats() {
   return (
-    <section className="impact-strip" aria-label="At a glance">
-      {impactStats.map((stat, index) => (
-        <TiltCard
-          key={stat.label}
-          className="impact-card glass-card reveal-card depth-card"
-          style={{ '--reveal-delay': `${index * 90}ms` }}
-        >
-          <strong className="impact-value">
+    <dl className="stat-grid" aria-label="At a glance">
+      {impactStats.map((stat) => (
+        <div key={stat.label}>
+          <dd className="impact-value">
             <CountUp value={stat.value} />
             <span className="visually-hidden">{stat.value}</span>
-          </strong>
-          <span className="impact-label">{stat.label}</span>
-        </TiltCard>
+          </dd>
+          <dt className="impact-label">{stat.label}</dt>
+        </div>
       ))}
-    </section>
+    </dl>
   );
 }
 
@@ -390,21 +448,17 @@ function PageShell({ className = '', children }) {
 
   return (
     <div className={`page-shell ${className}`.trim()} ref={shellRef}>
-      <div className="bg-orb bg-orb-left" aria-hidden="true" />
-      <div className="bg-orb bg-orb-right" aria-hidden="true" />
       <header className="site-header">
         <div className="shell header-inner">
-          <div className="brand-block">
-            <p className="brand-kicker">Qiniso Mngomezulu</p>
-            <NavLink className="brand-name" to="/">
-              Software Engineer Portfolio
-            </NavLink>
-          </div>
+          <NavLink className="brand-name" to="/">
+            Qiniso Mngomezulu
+          </NavLink>
           <nav className="main-nav" aria-label="Primary">
             {navItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.to === '/'}
                 className={({ isActive }) => (isActive ? 'nav-chip active' : 'nav-chip')}
               >
                 {item.label}
@@ -415,97 +469,150 @@ function PageShell({ className = '', children }) {
         </div>
         <ScrollProgress />
       </header>
-      <main className="page-main shell page-depth-enter">{children}</main>
+      <main className="page-main shell">{children}</main>
+      <footer className="site-footer shell">
+        <p>
+          <strong>{profile.name}</strong>
+          <br />
+          {profile.location}
+        </p>
+        <nav aria-label="Profiles">
+          {socialLinks.map((link) => (
+            <a key={link.label} href={link.href} target="_blank" rel="noreferrer">
+              {link.label}
+            </a>
+          ))}
+        </nav>
+      </footer>
     </div>
   );
 }
 
+const cvHref = `${import.meta.env.BASE_URL}assets/docs/Qiniso_Mngomezulu_CV_ATS.docx`;
+const currentJob = experience[0];
+const professionalProjects = projects.filter((project) => project.category === 'Professional');
+const capstone = projects.find((project) => project.slug === 'vr-interactive-modelling-application');
+const workPhoto = gallerySections[0].images[0];
+
 function DashboardPage() {
   return (
-    <PageShell>
-      <section className="nocta-hero-shell">
-        <div className="hero-backdrop-panel reveal-card" aria-hidden="true">
-          <img src={profile.portrait} alt="" />
-          <div className="hero-backdrop-fade" />
+    <PageShell className="home-page">
+      <section className="hero">
+        <ShaderBackdrop />
+        <div className="hero-text">
+          <p className="hero-status">
+            <span className="status-dot" aria-hidden="true" />
+            {currentJob.role} at {currentJob.company}, since July 2026
+          </p>
+          <h1 className="hero-title">
+            Qiniso <span>Mngomezulu</span>
+          </h1>
+          <p className="hero-summary">
+            Software engineering graduate. I build and secure production features in Next.js, TypeScript and
+            PostgreSQL, and support KPI dashboards on TIBCO Spotfire.
+          </p>
+          <div className="hero-actions">
+            <a className="primary-button" href={cvHref} download>
+              Download CV
+            </a>
+            <NavLink to="/projects" className="glass-button">
+              See the projects
+            </NavLink>
+            <NavLink to="/contact" className="glass-button">
+              Get in touch
+            </NavLink>
+          </div>
+          <div className="hero-meta">
+            <span>{profile.location}</span>
+            <a href={`tel:${profile.phone.replace(/\s+/g, '')}`}>{profile.phone}</a>
+            <span className="email-pill">
+              <a href={`mailto:${profile.email}`}>{profile.email}</a>
+              <CopyEmailButton email={profile.email} />
+            </span>
+          </div>
         </div>
-
-        <section className="hero-panel nocta-hero-panel">
-          <TiltCard className="hero-copy glass-card reveal-card depth-card nocta-copy-card">
-            <p className="hero-eyebrow">{profile.headline}</p>
-            <h1 className="hero-title">{profile.name}</h1>
-            <p className="hero-summary">{profile.summary}</p>
-            <div className="hero-meta">
-              <span>{profile.location}</span>
-              <span>{profile.phone}</span>
-              <span className="email-pill">
-                <a href={`mailto:${profile.email}`}>{profile.email}</a>
-                <CopyEmailButton email={profile.email} />
-              </span>
-            </div>
-            <div className="hero-actions">
-              <a className="primary-button" href={`${import.meta.env.BASE_URL}assets/docs/Qiniso_Mngomezulu_CV_ATS.docx`} download>
-                Download CV
-              </a>
-              <NavLink to="/contact" className="secondary-button">
-                Contact Qiniso
-              </NavLink>
-            </div>
-            <p className="availability-pill">{profile.availability}</p>
-          </TiltCard>
-
-          <TiltCard as="aside" className="hero-spotlight glass-card reveal-card depth-card nocta-spotlight-card">
-            <div className="hero-spotlight-frame">
-              <HeroCluster />
-              <div className="hero-floating-stamp">
-                <span>Currently</span>
-                <strong>IT Intern · PWD Xperts</strong>
-              </div>
-            </div>
-            <div className="social-stack">
-              {socialLinks.map((link) => (
-                <a key={link.label} className="social-link" href={link.href} target="_blank" rel="noreferrer">
-                  {link.label}
-                </a>
-              ))}
-            </div>
-          </TiltCard>
-        </section>
-
-        <div className="hero-side-caption reveal-card">
-          <p>Built for recruiter review, with clear routing, downloadable credentials, and a richer portfolio narrative.</p>
+        <div className="hero-portrait">
+          <img src={profile.portrait} alt="Portrait of Qiniso Mngomezulu in a white shirt" />
         </div>
       </section>
 
-      <ImpactStats />
-
-      <section className="dashboard-grid">
-        {dashboardCards.map((card, index) => (
-          <TiltCard
-            key={card.title}
-            as={NavLink}
-            to={card.to}
-            className="dashboard-card reveal-card depth-card"
-            style={{ '--reveal-delay': `${index * 110}ms` }}
-          >
-            <span className="card-index">0{index + 1}</span>
-            <h2>{card.title}</h2>
-            <p>{card.description}</p>
-            <span className="card-link">Open page <span aria-hidden="true">→</span></span>
-          </TiltCard>
-        ))}
-      </section>
-
-      <section className="dashboard-feature-grid">
-        <TiltCard as="article" className="glass-card reveal-card depth-card">
-          <h2>What You Can Review Here</h2>
+      <section className="bento" aria-label="Overview">
+        <article className="tile tile-now reveal-card">
+          <p className="tile-kicker">What I do now</p>
+          <h2>
+            {currentJob.role}, {currentJob.company}
+          </h2>
           <ul className="detail-list">
-            <li>Detailed project breakdowns with features, build steps, and skills demonstrated</li>
-            <li>Downloadable CV and academic documents</li>
-            <li>A general letter of motivation, ready to print or copy</li>
-            <li>Visual highlights from school, Beyond Adventure, and project work</li>
-            <li>{staticSite ? 'A recruiter form that emails contact details and company information' : 'A recruiter form that stores contact details and company information'}</li>
+            <li>Built the role-based access control layer for a multi-tenant business platform, and secured API routes that had no authentication.</li>
+            <li>Built an automated bi-weekly reporting pipeline with an approval step and email delivery.</li>
+            <li>Helped trace production outages across Spotfire, TDV and an Enterprise Service Bus to their root causes.</li>
           </ul>
-        </TiltCard>
+          <Link to="/about" className="card-link">Full experience and skills</Link>
+        </article>
+
+        <Link to="/about" className="tile tile-photo reveal-card" aria-label="About Qiniso: experience, skills and photos">
+          <img src={workPhoto.src} alt={workPhoto.alt} loading="lazy" />
+          <span className="tile-caption">{workPhoto.caption}</span>
+        </Link>
+
+        <article className="tile tile-projects reveal-card">
+          <p className="tile-kicker">Professional projects</p>
+          <ul className="project-rows">
+            {professionalProjects.map((project) => (
+              <li key={project.slug}>
+                <Link to={`/projects/${project.slug}`}>
+                  <strong>{project.title.split(' – ')[0]}</strong>
+                  <span>{project.tech.slice(0, 3).join(', ').replace(/ \(.*?\)/g, '')}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link to="/projects" className="card-link">All {projects.length} case studies</Link>
+        </article>
+
+        <article className="tile tile-stats reveal-card">
+          <ImpactStats />
+          <p className="tile-note">{spokenLanguages.join(', ')}</p>
+        </article>
+
+        <article className="tile tile-video reveal-card">
+          <video src={profile.video} poster={profile.videoPoster} controls playsInline preload="none" aria-label="Short video of Qiniso" />
+        </article>
+
+        <Link to={`/projects/${capstone.slug}`} className="tile tile-capstone reveal-card">
+          <img src={capstone.image} alt="" loading="lazy" />
+          <div>
+            <p className="tile-kicker">Capstone, Project Expo 2025</p>
+            <h2>{capstone.title}</h2>
+            <p>Draw in VR on a Meta Quest 3, cut on a laser cutter. I worked on the cloud storage side with a team of eight.</p>
+          </div>
+        </Link>
+
+        <article className="tile tile-docs reveal-card">
+          <p className="tile-kicker">Credentials</p>
+          <h2>{documents.length} documents to download</h2>
+          <ul className="doc-rows">
+            {documents.slice(0, 4).map((item) => (
+              <li key={item.title}>
+                <a href={item.href} download>
+                  <span>{item.title}</span>
+                  <span className="document-type">{item.type}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <Link to="/credentials" className="card-link">All credentials and certificates</Link>
+        </article>
+
+        <article className="tile tile-contact reveal-card">
+          <p className="tile-kicker">Hiring?</p>
+          <h2>Open to graduate and junior roles</h2>
+          <p>Software engineering, full-stack, backend and platform.</p>
+          <div className="tile-actions">
+            <Link to="/contact" className="primary-button">Contact Qiniso</Link>
+            <Link to="/motivation" className="secondary-button">Read the motivation letter</Link>
+          </div>
+        </article>
       </section>
     </PageShell>
   );
@@ -548,10 +655,26 @@ function AboutPage() {
       <SectionHeading
         eyebrow="About"
         title="Professional summary and story"
-        description="A clearer view of technical strengths, academic direction, and the personal journey behind the work."
+        description={profile.summary}
       />
 
-      <TiltCard as="section" className="glass-card reveal-card depth-card">
+      <section className="about-intro">
+        <figure className="about-video reveal-card">
+          <video src={profile.video} poster={profile.videoPoster} controls playsInline preload="none" aria-label="Short video of Qiniso" />
+          <figcaption>A short AI-assisted video edit.</figcaption>
+        </figure>
+        <TiltCard as="article" className="glass-card reveal-card">
+          <h2>Professional highlights</h2>
+          <ul className="detail-list">
+            {highlights.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <p className="availability-pill">{profile.availability}</p>
+        </TiltCard>
+      </section>
+
+      <TiltCard as="section" className="glass-card reveal-card">
         <h2>Experience</h2>
         <div className="timeline">
           {experience.map((job) => (
@@ -560,21 +683,12 @@ function AboutPage() {
         </div>
       </TiltCard>
 
-      <section className="content-grid two-column">
-        <TiltCard as="article" className="glass-card reveal-card depth-card">
-          <h2>Professional Highlights</h2>
-          <ul className="detail-list">
-            {highlights.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </TiltCard>
-
-        <TiltCard as="article" className="glass-card reveal-card depth-card">
+      <section className="content-grid">
+        <TiltCard as="article" className="glass-card reveal-card">
           <h2>Technical Skills</h2>
           <div className="skill-groups">
             {skills.map((group) => (
-              <div key={group.title}>
+              <div key={group.title} className="skill-group">
                 <h3>{group.title}</h3>
                 <div className="tag-wrap">
                   {group.items.map((item) => (
@@ -590,7 +704,7 @@ function AboutPage() {
       </section>
 
       <section className="content-grid two-column">
-        <TiltCard as="article" className="glass-card reveal-card depth-card">
+        <TiltCard as="article" className="glass-card reveal-card">
           <h2>Soft Skills</h2>
           <div className="tag-wrap">
             {softSkills.map((item) => (
@@ -601,7 +715,7 @@ function AboutPage() {
           </div>
         </TiltCard>
 
-        <TiltCard as="article" className="glass-card reveal-card depth-card">
+        <TiltCard as="article" className="glass-card reveal-card">
           <h2>Personal Strengths</h2>
           <p>
             My background in team sport, leadership environments, and faith-based values has shaped
@@ -612,23 +726,19 @@ function AboutPage() {
       </section>
 
       <section className="gallery-section-block">
+        <h2 className="gallery-heading">Beyond the code</h2>
         {gallerySections.map((section) => (
-          <TiltCard key={section.title} as="article" className="glass-card reveal-card depth-card">
-            <div className="split-header">
-              <div>
-                <p className="section-eyebrow">Gallery</p>
-                <h2>{section.title}</h2>
-                <p>{section.description}</p>
-              </div>
-            </div>
+          <article key={section.title} className="gallery-group reveal-card">
+            <header>
+              <h3>{section.title}</h3>
+              <p>{section.description}</p>
+            </header>
             <div className="gallery-grid">
               {section.images.map((image) => (
-                <figure key={image.src} className="gallery-card depth-media">
-                  <img src={image.src} alt={image.alt} loading="lazy" />
-                </figure>
+                <Photo key={image.src} image={image} />
               ))}
             </div>
-          </TiltCard>
+          </article>
         ))}
       </section>
     </PageShell>
@@ -673,7 +783,7 @@ function ProjectsPage() {
             key={project.slug}
             as={Link}
             to={`/projects/${project.slug}`}
-            className="glass-card project-summary-card reveal-card depth-card"
+            className="glass-card project-summary-card reveal-card"
             style={{ '--reveal-delay': `${(index % 2) * 90}ms` }}
           >
             <div className="project-card-top">
@@ -690,7 +800,7 @@ function ProjectsPage() {
               ))}
               {project.tech.length > 5 ? <span className="tag tag-more">+{project.tech.length - 5}</span> : null}
             </div>
-            <span className="card-link">View case study <span aria-hidden="true">→</span></span>
+            <span className="card-link">View case study</span>
           </TiltCard>
         ))}
       </section>
@@ -721,15 +831,17 @@ function ProjectDetailPage() {
       </Link>
 
       <section className="project-showcase-grid">
-        <TiltCard as="article" className="glass-card project-detail-card reveal-card depth-card">
+        <TiltCard as="article" className="glass-card project-detail-card reveal-card">
           {project.image ? (
-            <div className="project-media depth-media">
-              <img src={project.image} alt={`${project.title} related showcase visual`} loading="lazy" />
+            <div className="project-media">
+              <img src={project.image} alt={project.imageAlt || `${project.title} related showcase visual`} />
             </div>
           ) : null}
 
           <div className="project-body">
-            <p className="project-stack">{project.tech.join(' | ')}</p>
+            <p className="project-stack">
+              <span className={`category-badge category-${project.category.toLowerCase()}`}>{project.category}</span>
+            </p>
             <h1 className="project-detail-title">{project.title}</h1>
             {project.organisation ? <p className="project-organisation">{project.organisation}</p> : null}
             <p className="project-summary">{project.summary}</p>
@@ -807,9 +919,7 @@ function ProjectDetailPage() {
             {project.gallery ? (
               <div className="project-gallery-row">
                 {project.gallery.map((image) => (
-                  <figure key={image} className="mini-gallery-card depth-media">
-                    <img src={image} alt={`${project.title} supporting visual`} loading="lazy" />
-                  </figure>
+                  <Photo key={image.src} image={image} />
                 ))}
               </div>
             ) : null}
@@ -841,7 +951,7 @@ function CredentialsPage() {
       />
 
       <section className="content-grid credentials-layout">
-        <TiltCard className="glass-card reveal-card depth-card">
+        <TiltCard className="glass-card reveal-card">
           <h2>Downloads</h2>
           <div className="document-list">
             {documents.map((documentItem) => (
@@ -851,14 +961,14 @@ function CredentialsPage() {
                   <h3>{documentItem.title}</h3>
                   <p>{documentItem.description}</p>
                 </div>
-                <span>Download</span>
+                <span className="document-action">Download</span>
               </a>
             ))}
           </div>
         </TiltCard>
 
         <div className="stacked-panels">
-          <TiltCard as="article" className="glass-card reveal-card depth-card">
+          <TiltCard as="article" className="glass-card reveal-card">
             <h2>Education</h2>
             <div className="timeline">
               {education.map((item) => (
@@ -880,7 +990,22 @@ function CredentialsPage() {
             </div>
           </TiltCard>
 
-          <TiltCard as="article" className="glass-card reveal-card depth-card">
+          <TiltCard as="article" className="glass-card reveal-card">
+            <h2>Certificates</h2>
+            <ul className="cert-list">
+              {certifications.map((item) => (
+                <li key={item.title}>
+                  <h3>{item.title}</h3>
+                  <p className="cert-meta">
+                    {item.issuer}, {item.date}
+                  </p>
+                  <p>{item.detail}</p>
+                </li>
+              ))}
+            </ul>
+          </TiltCard>
+
+          <TiltCard as="article" className="glass-card reveal-card">
             <h2>Academic Snapshot</h2>
             <div className="tag-wrap">
               {transcriptSnapshot.map((item) => (
@@ -1082,7 +1207,7 @@ function ContactPage() {
       />
 
       <section className="content-grid contact-layout">
-        <TiltCard as="article" className="glass-card reveal-card depth-card">
+        <TiltCard as="article" className="glass-card reveal-card">
           <h2>Direct Contact</h2>
           <div className="contact-cards">
             <div className="contact-card contact-card-split">
@@ -1111,7 +1236,7 @@ function ContactPage() {
           </div>
         </TiltCard>
 
-        <TiltCard as="form" className="glass-card contact-form reveal-card depth-card" onSubmit={handleSubmit} noValidate>
+        <TiltCard as="form" className="glass-card contact-form reveal-card" onSubmit={handleSubmit} noValidate>
           <div className="form-grid">
             <label>
               Full name
