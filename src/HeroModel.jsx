@@ -3,8 +3,8 @@ import {
   AmbientLight,
   BufferGeometry,
   CapsuleGeometry,
+  CatmullRomCurve3,
   CylinderGeometry,
-  ExtrudeGeometry,
   Color,
   DirectionalLight,
   Float32BufferAttribute,
@@ -19,10 +19,10 @@ import {
   PerspectiveCamera,
   PointLight,
   Scene,
-  Shape,
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
+  TubeGeometry,
   Vector3,
   WebGLRenderer
 } from 'three';
@@ -42,91 +42,109 @@ function buildHeadset() {
   const glass = new MeshPhysicalMaterial({ color: 0x04050c, roughness: 0.06, clearcoat: 1 });
   const lensRing = new MeshStandardMaterial({ color: 0x39405e, roughness: 0.25, metalness: 0.85 });
 
-  // Visor: a rounded slab with a soft, pillowed front and a shallow nose notch underneath.
-  const w = 1.05;
-  const h = 0.46;
-  const r = 0.3;
-  const outline = new Shape();
-  outline.moveTo(-w + r, -h);
-  outline.lineTo(-0.36, -h);
-  outline.quadraticCurveTo(0, -h + 0.3, 0.36, -h);
-  outline.lineTo(w - r, -h);
-  outline.quadraticCurveTo(w, -h, w, -h + r);
-  outline.lineTo(w, h - r);
-  outline.quadraticCurveTo(w, h, w - r, h);
-  outline.lineTo(-w + r, h);
-  outline.quadraticCurveTo(-w, h, -w, h - r);
-  outline.lineTo(-w, -h + r);
-  outline.quadraticCurveTo(-w, -h, -w + r, -h);
-  const visorGeometry = new ExtrudeGeometry(outline, {
-    depth: 0.4,
-    bevelThickness: 0.24,
-    bevelSize: 0.2,
-    bevelSegments: 12,
-    curveSegments: 24
-  });
-  visorGeometry.translate(0, 0, -0.2);
+  // Visor: a rounded slab, wrapped around the face, with a shallow nose notch underneath.
+  // The geometry is finely subdivided so the bend and the notch stay smooth.
+  const visorGeometry = new RoundedBoxGeometry(2.5, 1.32, 0.68, 14, 0.3);
+  const wrap = 0.11;
+  const positions = visorGeometry.attributes.position;
+  const normals = visorGeometry.attributes.normal;
+  const normal = new Vector3();
+  for (let index = 0; index < positions.count; index += 1) {
+    const x = positions.getX(index);
+    const y = positions.getY(index);
+    // Wrap: the further from the centre, the further back the surface sits.
+    positions.setZ(index, positions.getZ(index) - wrap * x * x);
+    normal.fromBufferAttribute(normals, index);
+    normal.x += 2 * wrap * x * normal.z;
+    // Nose notch: lift the underside near the centre.
+    if (y < 0 && Math.abs(x) < 0.5) {
+      const lift = 0.2 * Math.cos((x / 0.5) * (Math.PI / 2)) ** 2 * (-y / 0.66);
+      positions.setY(index, y + lift);
+    }
+    normal.normalize();
+    normals.setXYZ(index, normal.x, normal.y, normal.z);
+  }
   headset.add(new Mesh(visorGeometry, shell));
-  const front = 0.44;
+  const front = 0.34;
 
   // Three vertical sensor pills on the front. The outer two hold a pair of cameras each,
-  // the centre one a depth sensor.
-  [-0.62, 0, 0.62].forEach((x) => {
-    const pill = new Mesh(new CapsuleGeometry(0.115, 0.3, 8, 20), glass);
-    pill.position.set(x, 0.03, front - 0.03);
-    pill.scale.z = 0.42;
-    headset.add(pill);
+  // the centre one a depth sensor. Each follows the curve of the visor.
+  [-0.6, 0, 0.6].forEach((x) => {
+    const cluster = new Group();
+    cluster.position.set(x, 0.03, front - wrap * x * x);
+    cluster.rotation.y = Math.atan(2 * wrap * x);
+    headset.add(cluster);
 
-    const lensHeights = x === 0 ? [0.03] : [0.17, -0.11];
+    const pill = new Mesh(new CapsuleGeometry(0.095, 0.32, 8, 20), glass);
+    pill.position.z = -0.03;
+    pill.scale.z = 0.42;
+    cluster.add(pill);
+
+    const lensHeights = x === 0 ? [0] : [0.15, -0.13];
     lensHeights.forEach((y) => {
-      const lens = new Mesh(new CylinderGeometry(0.062, 0.062, 0.03, 24), lensRing);
+      const lens = new Mesh(new CylinderGeometry(0.052, 0.052, 0.03, 24), lensRing);
       lens.rotation.x = Math.PI / 2;
-      lens.position.set(x, y, front + 0.012);
-      headset.add(lens);
-      const pupil = new Mesh(new CylinderGeometry(0.034, 0.034, 0.034, 20), glass);
+      lens.position.set(0, y, 0.004);
+      cluster.add(lens);
+      const pupil = new Mesh(new CylinderGeometry(0.028, 0.028, 0.034, 20), glass);
       pupil.rotation.x = Math.PI / 2;
       pupil.position.copy(lens.position);
-      headset.add(pupil);
+      cluster.add(pupil);
     });
   });
 
   // Foam facial interface and the two eye lenses, seen when the headset turns.
-  const face = new Mesh(new RoundedBoxGeometry(2.15, 1.08, 0.5, 6, 0.24), foam);
-  face.position.z = -0.6;
+  const face = new Mesh(new RoundedBoxGeometry(2.1, 1.06, 0.5, 6, 0.24), foam);
+  face.position.z = -0.52;
   headset.add(face);
   [-0.48, 0.48].forEach((x) => {
     const eye = new Mesh(new CylinderGeometry(0.33, 0.33, 0.06, 40), glass);
     eye.rotation.x = Math.PI / 2;
-    eye.position.set(x, 0.02, -0.84);
+    eye.position.set(x, 0.02, -0.76);
     headset.add(eye);
   });
 
   // Side arms with their round pivots.
   [-1, 1].forEach((side) => {
-    const pivot = new Mesh(new CylinderGeometry(0.2, 0.2, 0.1, 32), shell);
+    const pivot = new Mesh(new CylinderGeometry(0.19, 0.19, 0.09, 32), shell);
     pivot.rotation.z = Math.PI / 2;
-    pivot.position.set(side * 1.24, 0.04, -0.42);
+    pivot.position.set(side * 1.22, 0.04, -0.42);
     headset.add(pivot);
-    const arm = new Mesh(new RoundedBoxGeometry(0.09, 0.24, 1.0, 4, 0.04), shell);
-    arm.position.set(side * 1.22, 0.04, -0.9);
+    const arm = new Mesh(new RoundedBoxGeometry(0.08, 0.22, 1.0, 4, 0.035), shell);
+    arm.position.set(side * 1.21, 0.02, -0.9);
+    arm.rotation.x = -0.07;
     headset.add(arm);
   });
 
-  // Fabric rear strap: a flat half ring joining the two arms behind the head.
-  const rear = new Mesh(new TorusGeometry(1.22, 0.035, 10, 72, Math.PI), fabric);
-  rear.rotation.x = -Math.PI / 2;
-  rear.scale.z = 4.4;
-  rear.position.set(0, 0.04, -1.35);
+  // Fabric rear strap: a flat half ring joining the two arms, dipping to cradle the back of the head.
+  const rearRadius = 1.21;
+  const rearGeometry = new TorusGeometry(rearRadius, 0.03, 10, 72, Math.PI);
+  rearGeometry.rotateX(-Math.PI / 2);
+  rearGeometry.scale(1, 4.6, 1);
+  const rearPositions = rearGeometry.attributes.position;
+  for (let index = 0; index < rearPositions.count; index += 1) {
+    const depth = Math.max(0, -rearPositions.getZ(index) / rearRadius);
+    rearPositions.setY(index, rearPositions.getY(index) - 0.26 * depth);
+  }
+  rearGeometry.computeVertexNormals();
+  const rear = new Mesh(rearGeometry, fabric);
+  rear.position.set(0, -0.02, -1.35);
   headset.add(rear);
 
-  // Fabric top strap: a flat band from the top of the visor over to the back of the rear strap.
-  const top = new Mesh(new TorusGeometry(1.08, 0.028, 8, 56, Math.PI), fabric);
-  top.rotation.y = Math.PI / 2;
-  top.scale.set(1, 0.5, 5);
-  top.position.set(0, 0.5, -1.45);
+  // Fabric top strap: a low, flat band from the back edge of the visor over the head to the rear strap.
+  const topCurve = new CatmullRomCurve3([
+    new Vector3(0, 0.5, -0.4),
+    new Vector3(0, 0.66, -0.85),
+    new Vector3(0, 0.7, -1.5),
+    new Vector3(0, 0.46, -2.15),
+    new Vector3(0, -0.2, -2.55)
+  ]);
+  const top = new Mesh(new TubeGeometry(topCurve, 48, 0.026, 8), fabric);
+  top.scale.x = 5.5;
   headset.add(top);
 
-  headset.scale.setScalar(0.86);
+  headset.scale.setScalar(0.9);
+
   return headset;
 }
 
@@ -184,6 +202,7 @@ export default function HeroModel({ onUnavailable }) {
     scene.add(rimRight);
 
     const rig = new Group();
+    rig.position.x = -0.3;
     scene.add(rig);
 
     const headset = buildHeadset();
@@ -264,7 +283,7 @@ export default function HeroModel({ onUnavailable }) {
       eased.x += (pointer.x - eased.x) * 0.06;
       eased.y += (pointer.y - eased.y) * 0.06;
 
-      rig.rotation.y = -0.5 + eased.x * 0.55 + scroll * 1.1;
+      rig.rotation.y = -0.58 + eased.x * 0.55 + scroll * 1.1;
       rig.rotation.x = 0.16 + eased.y * 0.22 - scroll * 0.25;
       headset.position.y = 0.75 + Math.sin(time * 1.1) * 0.07;
       headset.rotation.z = Math.sin(time * 0.7) * 0.03;
