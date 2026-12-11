@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useParams } from 'react-router-dom';
 import {
   achievements,
@@ -21,6 +21,9 @@ import {
   staticSite,
   transcriptSnapshot
 } from './siteData.js';
+
+// three.js is only needed for the home page hero, so it loads as its own chunk.
+const HeroModel = lazy(() => import('./HeroModel.jsx'));
 
 const initialForm = {
   fullName: '',
@@ -495,15 +498,23 @@ const capstone = projects.find((project) => project.slug === 'vr-interactive-mod
 const workPhoto = gallerySections[0].images[0];
 
 function DashboardPage() {
+  // The portrait takes the model's place when WebGL is not available.
+  const [modelUnavailable, setModelUnavailable] = useState(false);
+  const handleUnavailable = useCallback(() => setModelUnavailable(true), []);
+  const portrait = <img src={profile.portrait} alt="Portrait of Qiniso Mngomezulu in a white shirt" />;
+
   return (
     <PageShell className="home-page">
       <section className="hero">
         <ShaderBackdrop />
         <div className="hero-text">
-          <p className="hero-status">
-            <span className="status-dot" aria-hidden="true" />
-            {currentJob.role} at {currentJob.company}, since July 2026
-          </p>
+          <div className="hero-identity">
+            {modelUnavailable ? null : <span className="hero-avatar">{portrait}</span>}
+            <p className="hero-status">
+              <span className="status-dot" aria-hidden="true" />
+              {currentJob.role} at {currentJob.company}, since July 2026
+            </p>
+          </div>
           <h1 className="hero-title">
             Qiniso <span>Mngomezulu</span>
           </h1>
@@ -531,9 +542,13 @@ function DashboardPage() {
             </span>
           </div>
         </div>
-        <div className="hero-portrait">
-          <img src={profile.portrait} alt="Portrait of Qiniso Mngomezulu in a white shirt" />
-        </div>
+        {modelUnavailable ? (
+          <div className="hero-portrait">{portrait}</div>
+        ) : (
+          <Suspense fallback={<div className="hero-model" />}>
+            <HeroModel onUnavailable={handleUnavailable} />
+          </Suspense>
+        )}
       </section>
 
       <section className="bento" aria-label="Overview">
